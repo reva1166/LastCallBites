@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LastCall Bites - Surplus Food Discovery & Vendor Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #059669 0%, #047857 100%); }
+        /* Custom scrollbar styling for drawers and tables */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: #10b981; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: #059669; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen pb-12 text-gray-800">
+
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('user')">
+                <i class="fas fa-utensils text-2xl text-yellow-300"></i>
+                <h1 class="text-2xl font-bold tracking-wide">LastCall Bites</h1>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <!-- User Specific Nav Buttons -->
+                <div id="userNavBtns" class="flex items-center space-x-2">
+                    <button onclick="togglePassesDrawer()" class="bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm transition flex items-center shadow">
+                        <i class="fas fa-ticket-alt mr-1.5"></i> My Passes 
+                        <span id="passBadge" class="ml-1.5 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full hidden">0</span>
+                    </button>
+                    <button onclick="toggleHistoryDrawer()" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold px-3 py-2 rounded-xl text-xs sm:text-sm transition flex items-center shadow border border-emerald-400/30">
+                        <i class="fas fa-history mr-1.5 text-yellow-300"></i> My History
+                    </button>
+                </div>
+
+                <!-- Vendor Specific Nav Indicator -->
+                <div id="vendorNavBadge" class="hidden bg-amber-400 text-gray-900 font-extrabold px-3 py-1.5 rounded-xl text-xs shadow flex items-center">
+                    <i class="fas fa-store text-sm mr-1.5"></i> Vendor Mode
+                </div>
+                
+                <!-- Auth / User Info Container (Displays Username ONLY) -->
+                <div id="userInfo" class="flex items-center space-x-2 bg-emerald-900/80 px-3.5 py-1.5 rounded-xl border border-emerald-300/30 text-xs shadow-inner">
+                    <i class="fas fa-user-circle text-amber-300 text-sm"></i>
+                    <span id="userNameDisplay" class="font-bold text-amber-200"></span>
+                    <button onclick="logout()" class="text-red-300 hover:text-red-100 font-bold underline ml-1.5 transition">Logout</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Auth Modal -->
+    <div id="authModal" class="fixed inset-0 bg-black/70 z-50 flex justify-center items-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 relative">
+            <div class="text-center mb-4">
+                <i class="fas fa-utensils text-4xl text-emerald-600 mb-2"></i>
+                <h2 id="authTitle" class="text-2xl font-black text-gray-800">Welcome to LastCall Bites</h2>
+                <p id="authSubtitle" class="text-xs text-gray-500 mt-1">Select your role and enter your details</p>
+            </div>
+
+            <!-- Role Selector -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl mb-4 border border-gray-200">
+                <button id="roleUserBtn" type="button" onclick="selectRole('user')" class="py-2 text-xs font-black rounded-lg bg-emerald-600 text-white shadow transition">
+                    <i class="fas fa-user mr-1"></i> Customer / User
+                </button>
+                <button id="roleVendorBtn" type="button" onclick="selectRole('vendor')" class="py-2 text-xs font-black rounded-lg text-gray-600 hover:text-gray-900 transition">
+                    <i class="fas fa-store mr-1"></i> Hotel / Vendor
+                </button>
+            </div>
+
+            <!-- Tabs for Log In / Sign Up -->
+            <div class="flex border-b border-gray-200 mb-5">
+                <button id="tabLoginBtn" type="button" onclick="switchAuthTab('login')" class="w-1/2 py-2 text-center font-bold text-emerald-600 border-b-2 border-emerald-600 transition text-sm">Log In</button>
+                <button id="tabSignupBtn" type="button" onclick="switchAuthTab('signup')" class="w-1/2 py-2 text-center font-bold text-gray-400 border-b-2 border-transparent hover:text-gray-600 transition text-sm">Sign Up</button>
+            </div>
+
+            <form id="authForm" onsubmit="handleAuthSubmit(event)">
+                <div class="space-y-3">
+                    <!-- Username Field (Mandatory for both Login & Signup) -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Username</label>
+                        <div class="relative">
+                            <i class="fas fa-user text-gray-400 absolute left-3 top-3 text-xs"></i>
+                            <input type="text" id="authUsername" required placeholder="Choose a username" class="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-sm focus:border-emerald-500 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Email Field -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Gmail Address</label>
+                        <div class="relative">
+                            <i class="fas fa-envelope text-gray-400 absolute left-3 top-3 text-xs"></i>
+                            <input type="email" id="authEmail" required placeholder="yourname@gmail.com" class="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-sm focus:border-emerald-500 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Password Field -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Password</label>
+                        <div class="relative">
+                            <i class="fas fa-lock text-gray-400 absolute left-3 top-3 text-xs"></i>
+                            <input type="password" id="authPassword" required placeholder="••••••••" class="w-full pl-9 pr-3 py-2 border-2 border-gray-200 rounded-xl text-sm focus:border-emerald-500 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Vendor Hotel Selection (When Vendor Role Selected) -->
+                    <div id="vendorHotelField" class="hidden">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Select Hotel Branch</label>
+                        <select id="authVendorHotel" class="w-full border-2 border-gray-200 p-2 rounded-xl text-xs font-bold text-gray-800 outline-none focus:border-emerald-500 transition">
+                            <option value="tn_v1">Darling Residency & Restaurant (Vellore)</option>
+                            <option value="tn_v2">Hotel Saravana Bhavan (Vellore)</option>
+                            <option value="tn_v3">Floors Bakery (Vellore)</option>
+                            <option value="tn_c1">Anjappar Chettinad (Chennai)</option>
+                            <option value="mh_m1">Taj Mahal Palace (Mumbai)</option>
+                            <option value="dl_d1">Kake Da Hotel (New Delhi)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" id="authSubmitBtn" class="w-full mt-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl transition shadow-lg text-sm flex justify-center items-center">
+                    Log In
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN USER VIEW -->
+    <main id="userMainView" class="max-w-7xl mx-auto px-4 py-6">
+
+        <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm mb-6 flex items-start space-x-3">
+            <i class="fas fa-info-circle text-amber-600 text-xl mt-0.5"></i>
+            <div class="text-sm text-amber-800">
+                <p class="font-bold">Itemized Discount Pricing:</p>
+                <p>Select your preferred food items. Total price will automatically update based on selected items. Pass holds your order for <strong>45 minutes</strong>.</p>
+            </div>
+        </div>
+
+        <!-- Location Selection -->
+        <section class="bg-white p-6 rounded-2xl shadow-xl border-2 border-emerald-500 mb-8">
+            <div class="flex flex-wrap items-center justify-between mb-4 gap-2">
+                <h2 class="text-xl font-black text-gray-800 flex items-center">
+                    <i class="fas fa-map-marked-alt text-emerald-600 text-2xl mr-3"></i> 
+                    Select Your City in India
+                </h2>
+                <span id="activeLocationBadge" class="text-xs bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-full">Showing All India</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">1. Select State</label>
+                    <select id="stateSelect" class="w-full bg-gray-50 border-2 border-emerald-400 p-3 rounded-xl font-semibold text-gray-800 focus:ring-4 focus:ring-emerald-200 outline-none transition" onchange="onStateChange()">
+                        <option value="ALL">-- All States --</option>
+                        <option value="Tamil Nadu">Tamil Nadu</option>
+                        <option value="Maharashtra">Maharashtra</option>
+                        <option value="Delhi NCR">Delhi NCR</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">2. Select City</label>
+                    <select id="citySelect" class="w-full bg-gray-50 border-2 border-emerald-400 p-3 rounded-xl font-semibold text-gray-800 focus:ring-4 focus:ring-emerald-200 outline-none transition" onchange="renderHotels()">
+                        <option value="ALL">-- All Cities --</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Food Inventory Grid -->
+        <section>
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800" id="resultsTitle">Available Surplus Food</h3>
+                <span id="hotelCount" class="text-sm font-semibold bg-gray-200 text-gray-700 px-3 py-1 rounded-full">0 Hotels Found</span>
+            </div>
+            
+            <div id="hotelGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Dynamic Cards -->
+            </div>
+        </section>
+    </main>
+
+    <!-- MAIN VENDOR DASHBOARD VIEW -->
+    <main id="vendorMainView" class="max-w-7xl mx-auto px-4 py-6 hidden">
+        <div class="bg-emerald-900 text-white p-6 rounded-2xl shadow-xl mb-8 flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <span class="bg-amber-400 text-gray-900 text-xs font-black px-2.5 py-1 rounded uppercase">Vendor Counter Portal</span>
+                <h2 id="vendorHotelTitle" class="text-3xl font-black mt-2">Loading Hotel Details...</h2>
+                <p id="vendorHotelAddress" class="text-xs text-emerald-200 mt-1"><i class="fas fa-map-marker-alt"></i> Loading address...</p>
+            </div>
+            <div class="bg-emerald-800 p-4 rounded-xl border border-emerald-700 text-right">
+                <p class="text-xs text-emerald-200">Current Surplus Stock</p>
+                <p id="vendorQtyDisplay" class="text-2xl font-black text-amber-300">0 Items Left</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Counter Verification Box -->
+            <div class="bg-white p-6 rounded-2xl shadow-xl border-2 border-amber-400 h-fit">
+                <div class="flex items-center space-x-2 mb-4">
+                    <i class="fas fa-qrcode text-amber-500 text-2xl"></i>
+                    <h3 class="text-xl font-black text-gray-800">Verify Customer Pass</h3>
+                </div>
+                <p class="text-xs text-gray-500 mb-4">Ask customer for Pass Code (e.g. LCB-12345) to verify and hand over food.</p>
+                
+                <form onsubmit="handleVendorVerify(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Enter Customer Pass Code</label>
+                        <input type="text" id="verifyPassInput" required placeholder="LCB-XXXXX" class="w-full border-2 border-gray-300 p-3 rounded-xl uppercase font-black tracking-wider text-center text-lg focus:border-amber-500 outline-none transition">
+                    </div>
+                    <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-gray-900 font-black py-3 rounded-xl transition shadow-lg flex justify-center items-center">
+                        <i class="fas fa-check-circle mr-2"></i> Verify Code & Complete Order
+                    </button>
+                </form>
+
+                <div id="verifyAlert" class="mt-4 p-3 rounded-xl text-xs font-bold hidden"></div>
+            </div>
+
+            <!-- Active & Comprehensive History Section -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Active Requests Quick Overview -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+                    <h3 class="text-xl font-black text-gray-800 mb-4 flex items-center justify-between">
+                        <span><i class="fas fa-clock text-amber-500 mr-2"></i> Active Pending Pickups</span>
+                        <span id="vendorActiveCount" class="text-xs bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full font-bold">0 Active</span>
+                    </h3>
+                    <div id="vendorActiveOrdersList" class="space-y-3"></div>
+                </div>
+
+                <!-- ALL ORDERS & HISTORY SECTION WITH STATUS FILTERS -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 border-b pb-4">
+                        <h3 class="text-xl font-black text-gray-800 flex items-center">
+                            <i class="fas fa-list-alt text-emerald-600 mr-2"></i> Vendor Order History & Logs
+                        </h3>
+
+                        <!-- Filter Status Badges/Buttons -->
+                        <div class="flex flex-wrap gap-1.5 text-xs font-bold">
+                            <button onclick="setVendorFilter('ALL')" id="vfBtnALL" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition">All</button>
+                            <button onclick="setVendorFilter('ACTIVE')" id="vfBtnACTIVE" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Active</button>
+                            <button onclick="setVendorFilter('COMPLETED')" id="vfBtnCOMPLETED" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Completed</button>
+                            <button onclick="setVendorFilter('EXPIRED')" id="vfBtnEXPIRED" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Expired</button>
+                            <button onclick="setVendorFilter('CANCELLED')" id="vfBtnCANCELLED" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Cancelled</button>
+                        </div>
+                    </div>
+
+                    <div id="vendorHistoryOrdersList" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- My Active Passes Drawer Modal -->
+    <div id="passesDrawer" class="fixed inset-0 bg-black/50 z-50 hidden flex justify-end">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl p-6 overflow-y-auto flex flex-col">
+            <div class="flex justify-between items-center pb-4 border-b">
+                <h3 class="text-xl font-bold text-gray-800 flex items-center">
+                    <i class="fas fa-ticket-alt text-emerald-600 mr-2"></i> My Active Passes
+                </h3>
+                <button onclick="togglePassesDrawer()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+            </div>
+
+            <div id="passesList" class="my-4 space-y-4 flex-grow"></div>
+            <p class="text-xs text-gray-400 text-center">Present pass code at counter to collect food!</p>
+        </div>
+    </div>
+
+    <!-- Order History Drawer Modal for User -->
+    <div id="historyDrawer" class="fixed inset-0 bg-black/50 z-50 hidden flex justify-end">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl p-6 overflow-y-auto flex flex-col">
+            <div class="flex justify-between items-center pb-4 border-b">
+                <h3 class="text-xl font-bold text-gray-800 flex items-center">
+                    <i class="fas fa-history text-emerald-600 mr-2"></i> My Order History
+                </h3>
+                <button onclick="toggleHistoryDrawer()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+            </div>
+
+            <div id="historyList" class="my-4 space-y-4 flex-grow"></div>
+        </div>
+    </div>
+
+    <script>
+        // LocalStorage database initializations
+        let usersDB = JSON.parse(localStorage.getItem('lcb_users_v2')) || {};
+        let currentUser = localStorage.getItem('lcb_current_user_v2') || null;
+        let selectedRole = 'user';
+        let activeAuthTab = 'login';
+        let vendorActiveFilter = 'ALL';
+
+        // Hotel & Surplus Food Database
+        let indiaDatabase = JSON.parse(localStorage.getItem('lcb_db_v7')) || {
+            "Tamil Nadu": {
+                "Vellore": [
+                    { 
+                        id: "tn_v1", 
+                        name: "Darling Residency & Restaurant", 
+                        items: [
+                            { name: "South Indian Buffet Thali", price: 40, orig: 200 },
+                            { name: "Sweets Assortment Box", price: 30, orig: 150 }
+                        ], 
+                        qty: 8, time: "9:30 PM - 10:30 PM", address: "Anna Salai, Vellore" 
+                    },
+                    { 
+                        id: "tn_v2", 
+                        name: "Hotel Saravana Bhavan", 
+                        items: [
+                            { name: "Mini Tiffin Combo", price: 35, orig: 120 },
+                            { name: "Idli Sambar Box", price: 20, orig: 80 },
+                            { name: "Medu Vada Box", price: 20, orig: 60 }
+                        ], 
+                        qty: 12, time: "9:00 PM - 10:00 PM", address: "Near Old Bus Stand, Vellore" 
+                    },
+                    { 
+                        id: "tn_v3", 
+                        name: "Floors Bakery", 
+                        items: [
+                            { name: "Fresh Cake Box", price: 50, orig: 250 },
+                            { name: "Butter Croissant", price: 25, orig: 100 },
+                            { name: "Chocolate Danish", price: 25, orig: 100 }
+                        ], 
+                        qty: 5, time: "8:30 PM - 9:30 PM", address: "Katpadi Road, Vellore" 
+                    }
+                ],
+                "Chennai": [
+                    { 
+                        id: "tn_c1", 
+                        name: "Anjappar Chettinad", 
+                        items: [
+                            { name: "Chettinad Biryani Combo", price: 70, orig: 300 },
+                            { name: "Chicken Sukka Box", price: 50, orig: 200 }
+                        ], 
+                        qty: 6, time: "10:00 PM - 11:00 PM", address: "T. Nagar, Chennai" 
+                    }
+                ]
+            },
+            "Maharashtra": {
+                "Mumbai": [
+                    { 
+                        id: "mh_m1", 
+                        name: "Taj Mahal Palace (Sea Lounge)", 
+                        items: [
+                            { name: "Luxury Pastry Box", price: 150, orig: 800 },
+                            { name: "Gourmet Cookies Pack", price: 100, orig: 500 }
+                        ], 
+                        qty: 5, time: "10:00 PM - 11:00 PM", address: "Colaba, Mumbai" 
+                    }
+                ]
+            },
+            "Delhi NCR": {
+                "New Delhi": [
+                    { 
+                        id: "dl_d1", 
+                        name: "Kake Da Hotel", 
+                        items: [
+                            { name: "Butter Chicken Portion", price: 80, orig: 350 },
+                            { name: "Garlic Naan Box", price: 30, orig: 120 }
+                        ], 
+                        qty: 9, time: "10:30 PM - 11:30 PM", address: "Connaught Place, New Delhi" 
+                    }
+                ]
+            }
+        };
+
+        function saveState() {
+            localStorage.setItem('lcb_users_v2', JSON.stringify(usersDB));
+            localStorage.setItem('lcb_db_v7', JSON.stringify(indiaDatabase));
+            if (currentUser) {
+                localStorage.setItem('lcb_current_user_v2', currentUser);
+            } else {
+                localStorage.removeItem('lcb_current_user_v2');
+            }
+        }
+
+        // Check and expire active passes older than 45 minutes
+        function autoCheckExpirations() {
+            let now = Date.now();
+            let stateChanged = false;
+
+            Object.keys(usersDB).forEach(email => {
+                let usr = usersDB[email];
+                if (usr && usr.activePasses && usr.activePasses.length > 0) {
+                    let remainingPasses = [];
+                    usr.activePasses.forEach(pass => {
+                        if (now > pass.expiryTime) {
+                            pass.status = "EXPIRED";
+                            if (!usr.history) usr.history = [];
+                            usr.history.unshift(pass);
+                            
+                            // Return item quantity back to inventory
+                            let hotel = findHotelById(pass.hotelId);
+                            if (hotel) hotel.qty += 1;
+                            stateChanged = true;
+                        } else {
+                            remainingPasses.push(pass);
+                        }
+                    });
+                    usr.activePasses = remainingPasses;
+                }
+            });
+
+            if (stateChanged) saveState();
+        }
+
+        function findHotelById(id) {
+            for (let st in indiaDatabase) {
+                for (let ct in indiaDatabase[st]) {
+                    let found = indiaDatabase[st][ct].find(h => h.id === id);
+                    if (found) return found;
+                }
+            }
+            return null;
+        }
+
+        // Dynamic price update based on checked items
+        function updateCardPrice(hotelId) {
+            let hotel = findHotelById(hotelId);
+            if (!hotel) return;
+
+            let total = 0;
+            let checkedBoxes = document.querySelectorAll(`.item-checkbox-${hotelId}:checked`);
+            
+            checkedBoxes.forEach(cb => {
+                let itemPrice = parseFloat(cb.getAttribute('data-price')) || 0;
+                total += itemPrice;
+            });
+
+            let displayElem = document.getElementById(`price-display-${hotelId}`);
+            if (displayElem) {
+                displayElem.innerText = `₹${total}`;
+            }
+        }
+
+        function selectRole(role) {
+            selectedRole = role;
+            const uBtn = document.getElementById('roleUserBtn');
+            const vBtn = document.getElementById('roleVendorBtn');
+            const vHotelField = document.getElementById('vendorHotelField');
+
+            if (role === 'user') {
+                uBtn.className = "py-2 text-xs font-black rounded-lg bg-emerald-600 text-white shadow transition";
+                vBtn.className = "py-2 text-xs font-black rounded-lg text-gray-600 hover:text-gray-900 transition";
+                vHotelField.classList.add('hidden');
+            } else {
+                vBtn.className = "py-2 text-xs font-black rounded-lg bg-amber-500 text-gray-900 shadow transition";
+                uBtn.className = "py-2 text-xs font-black rounded-lg text-gray-600 hover:text-gray-900 transition";
+                if (activeAuthTab === 'signup') vHotelField.classList.remove('hidden');
+            }
+        }
+
+        function switchAuthTab(tab) {
+            activeAuthTab = tab;
+            const loginBtn = document.getElementById('tabLoginBtn');
+            const signupBtn = document.getElementById('tabSignupBtn');
+            const submitBtn = document.getElementById('authSubmitBtn');
+            const vHotelField = document.getElementById('vendorHotelField');
+
+            if (tab === 'login') {
+                loginBtn.className = "w-1/2 py-2 text-center font-bold text-emerald-600 border-b-2 border-emerald-600 transition text-sm";
+                signupBtn.className = "w-1/2 py-2 text-center font-bold text-gray-400 border-b-2 border-transparent hover:text-gray-600 transition text-sm";
+                submitBtn.innerText = "Log In";
+                vHotelField.classList.add('hidden');
+            } else {
+                signupBtn.className = "w-1/2 py-2 text-center font-bold text-emerald-600 border-b-2 border-emerald-600 transition text-sm";
+                loginBtn.className = "w-1/2 py-2 text-center font-bold text-gray-400 border-b-2 border-transparent hover:text-gray-600 transition text-sm";
+                submitBtn.innerText = "Create Account & Sign Up";
+                if (selectedRole === 'vendor') vHotelField.classList.remove('hidden');
+            }
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            let username = document.getElementById('authUsername').value.trim();
+            let email = document.getElementById('authEmail').value.trim().toLowerCase();
+            let password = document.getElementById('authPassword').value;
+
+            if (!username) {
+                alert("Please enter a valid username!");
+                return;
+            }
+
+            if (!email.endsWith('@gmail.com')) {
+                alert("Please enter a valid Gmail address!");
+                return;
+            }
+
+            if (activeAuthTab === 'signup') {
+                if (usersDB[email]) {
+                    alert("Account with this Gmail already exists! Please log in.");
+                } else {
+                    let hotelId = selectedRole === 'vendor' ? document.getElementById('authVendorHotel').value : null;
+                    usersDB[email] = { 
+                        username: username,
+                        password: password, 
+                        role: selectedRole, 
+                        vendorHotelId: hotelId, 
+                        activePasses: [], 
+                        history: [] 
+                    };
+                    alert("Account created successfully!");
+                }
+            }
+
+            if (!usersDB[email] || usersDB[email].password !== password) {
+                alert("Invalid Email or Password!");
+                return;
+            }
+
+            // Update username on login if provided
+            if (username && usersDB[email]) {
+                usersDB[email].username = username;
+            }
+
+            currentUser = email;
+            saveState();
+            checkAuthStatus();
+        }
+
+        function checkAuthStatus() {
+            autoCheckExpirations();
+            if (!currentUser || !usersDB[currentUser]) {
+                document.getElementById('authModal').classList.remove('hidden');
+                document.getElementById('userInfo').classList.add('hidden');
+            } else {
+                document.getElementById('authModal').classList.add('hidden');
+                document.getElementById('userInfo').classList.remove('hidden');
+                
+                let userObj = usersDB[currentUser];
+                let displayUser = userObj.username || currentUser.split('@')[0];
+                
+                // DISPLAY ONLY USERNAME AT THE TOP (Not Email)
+                document.getElementById('userNameDisplay').innerText = `${displayUser} (${userObj.role.toUpperCase()})`;
+                
+                if (userObj.role === 'vendor') {
+                    switchView('vendor');
+                } else {
+                    switchView('user');
+                }
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            saveState();
+            checkAuthStatus();
+        }
+
+        function switchView(view) {
+            autoCheckExpirations();
+            if (view === 'vendor') {
+                document.getElementById('userMainView').classList.add('hidden');
+                document.getElementById('vendorMainView').classList.remove('hidden');
+                document.getElementById('userNavBtns').classList.add('hidden');
+                document.getElementById('vendorNavBadge').classList.remove('hidden');
+                renderVendorDashboard();
+            } else {
+                document.getElementById('vendorMainView').classList.add('hidden');
+                document.getElementById('userMainView').classList.remove('hidden');
+                document.getElementById('vendorNavBadge').classList.add('hidden');
+                document.getElementById('userNavBtns').classList.remove('hidden');
+                renderHotels();
+                updatePassBadge();
+            }
+        }
+
+        function getUserData() {
+            if (!currentUser || !usersDB[currentUser]) return { activePasses: [], history: [] };
+            if (!usersDB[currentUser].activePasses) usersDB[currentUser].activePasses = [];
+            if (!usersDB[currentUser].history) usersDB[currentUser].history = [];
+            return usersDB[currentUser];
+        }
+
+        function onStateChange() {
+            let state = document.getElementById('stateSelect').value;
+            let citySelect = document.getElementById('citySelect');
+            citySelect.innerHTML = '<option value="ALL">-- All Cities --</option>';
+
+            if (state !== 'ALL' && indiaDatabase[state]) {
+                Object.keys(indiaDatabase[state]).forEach(city => {
+                    citySelect.innerHTML += `<option value="${city}">${city}</option>`;
+                });
+            }
+            renderHotels();
+        }
+
+        function renderHotels() {
+            autoCheckExpirations();
+            let selectedState = document.getElementById('stateSelect').value;
+            let selectedCity = document.getElementById('citySelect').value;
+            let grid = document.getElementById('hotelGrid');
+            grid.innerHTML = '';
+
+            let hotelsToDisplay = [];
+
+            for (let st in indiaDatabase) {
+                if (selectedState !== 'ALL' && selectedState !== st) continue;
+                for (let ct in indiaDatabase[st]) {
+                    if (selectedCity !== 'ALL' && selectedCity !== ct) continue;
+                    indiaDatabase[st][ct].forEach(h => {
+                        hotelsToDisplay.push({ ...h, state: st, city: ct });
+                    });
+                }
+            }
+
+            document.getElementById('hotelCount').innerText = `${hotelsToDisplay.length} Hotels Found`;
+            document.getElementById('activeLocationBadge').innerText = selectedCity !== 'ALL' ? `${selectedCity}, ${selectedState}` : (selectedState !== 'ALL' ? selectedState : 'Showing All India');
+
+            if (hotelsToDisplay.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl shadow"><i class="fas fa-search-location text-4xl text-gray-300 mb-3"></i><p class="text-gray-500 font-bold">No surplus food listings found in this location.</p></div>`;
+                return;
+            }
+
+            hotelsToDisplay.forEach(hotel => {
+                let itemsListHtml = '';
+                hotel.items.forEach((item, idx) => {
+                    itemsListHtml += `
+                        <label class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 cursor-pointer text-xs border border-gray-100">
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" checked data-price="${item.price}" class="item-checkbox-${hotel.id} text-emerald-600 rounded focus:ring-emerald-500" onchange="updateCardPrice('${hotel.id}')" value="${item.name}">
+                                <span class="font-bold text-gray-700">${item.name}</span>
+                            </div>
+                            <div>
+                                <span class="text-emerald-700 font-extrabold">₹${item.price}</span>
+                                <span class="text-gray-400 line-through text-[10px] ml-1">₹${item.orig}</span>
+                            </div>
+                        </label>
+                    `;
+                });
+
+                let totalInitial = hotel.items.reduce((acc, curr) => acc + curr.price, 0);
+
+                grid.innerHTML += `
+                    <div class="bg-white rounded-2xl shadow-md border border-gray-200 overflow-hidden hover:shadow-xl transition flex flex-col justify-between">
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full uppercase"><i class="fas fa-map-marker-alt"></i> ${hotel.city}</span>
+                                    <h4 class="text-lg font-black text-gray-800 mt-1">${hotel.name}</h4>
+                                    <p class="text-xs text-gray-500">${hotel.address}</p>
+                                </div>
+                                <span class="bg-amber-100 text-amber-800 font-black text-xs px-2.5 py-1 rounded-xl"><i class="fas fa-box"></i> ${hotel.qty} Left</span>
+                            </div>
+
+                            <div class="my-4 space-y-1.5 border-t border-b border-gray-100 py-3">
+                                <p class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Select Food Items:</p>
+                                ${itemsListHtml}
+                            </div>
+
+                            <div class="flex justify-between items-center text-xs text-gray-500">
+                                <span><i class="fas fa-clock text-emerald-600 mr-1"></i> Pickup Window:</span>
+                                <span class="font-bold text-gray-700">${hotel.time}</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-50 p-4 border-t border-gray-100 flex items-center justify-between">
+                            <div>
+                                <p class="text-[10px] text-gray-400 font-bold uppercase">Total Discount Price</p>
+                                <p id="price-display-${hotel.id}" class="text-2xl font-black text-emerald-700">₹${totalInitial}</p>
+                            </div>
+                            <button onclick="reservePass('${hotel.id}')" ${hotel.qty <= 0 ? 'disabled' : ''} class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white font-black px-4 py-2.5 rounded-xl text-xs transition shadow flex items-center">
+                                <i class="fas fa-ticket-alt mr-1.5"></i> ${hotel.qty > 0 ? 'Reserve Pass' : 'Sold Out'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Reserve Pass Logic
+        function reservePass(hotelId) {
+            if (!currentUser) { checkAuthStatus(); return; }
+
+            let hotel = findHotelById(hotelId);
+            if (!hotel || hotel.qty <= 0) { alert("Item sold out!"); return; }
+
+            let checkedBoxes = document.querySelectorAll(`.item-checkbox-${hotelId}:checked`);
+            let selectedItems = [];
+            let totalPrice = 0;
+
+            checkedBoxes.forEach(cb => {
+                selectedItems.push(cb.value);
+                totalPrice += parseFloat(cb.getAttribute('data-price')) || 0;
+            });
+
+            if (selectedItems.length === 0) {
+                alert("Please select at least one item!");
+                return;
+            }
+
+            hotel.qty -= 1;
+            let userData = getUserData();
+            let now = Date.now();
+
+            let pass = {
+                passId: "LCB-" + Math.floor(10000 + Math.random() * 90000),
+                userEmail: currentUser,
+                username: userData.username || currentUser.split('@')[0],
+                hotelId: hotel.id,
+                hotelName: hotel.name,
+                food: selectedItems.join(", "),
+                price: `₹${totalPrice}`,
+                address: hotel.address,
+                createdTime: now,
+                expiryTime: now + (45 * 60 * 1000),
+                status: "ACTIVE"
+            };
+
+            userData.activePasses.push(pass);
+            saveState();
+            renderHotels();
+            updatePassBadge();
+            alert(`Pass Reserved Successfully!\n\nPass Code: ${pass.passId}\nUser: ${pass.username}\nItems: ${pass.food}\nTotal Amount to Pay at Counter: ₹${totalPrice}\n\nPlease collect within 45 Minutes!`);
+        }
+
+        function cancelPass(index) {
+            let userData = getUserData();
+            let pass = userData.activePasses[index];
+            if (!pass) return;
+
+            let hotel = findHotelById(pass.hotelId);
+            if (hotel) hotel.qty += 1;
+
+            pass.status = "CANCELLED";
+            userData.history.unshift(pass);
+            userData.activePasses.splice(index, 1);
+
+            saveState();
+            renderHotels();
+            renderPassesDrawer();
+            updatePassBadge();
+        }
+
+        function setVendorFilter(status) {
+            vendorActiveFilter = status;
+            const buttons = ['ALL', 'ACTIVE', 'COMPLETED', 'EXPIRED', 'CANCELLED'];
+            buttons.forEach(btn => {
+                let el = document.getElementById(`vfBtn${btn}`);
+                if (btn === status) {
+                    el.className = "px-3 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition";
+                } else {
+                    el.className = "px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 transition";
+                }
+            });
+            renderVendorDashboard();
+        }
+
+        function renderVendorDashboard() {
+            autoCheckExpirations();
+            let u = usersDB[currentUser];
+            if (!u || u.role !== 'vendor') return;
+
+            let hotelId = u.vendorHotelId || "tn_v1";
+            let hotel = findHotelById(hotelId);
+
+            if (hotel) {
+                document.getElementById('vendorHotelTitle').innerText = hotel.name;
+                document.getElementById('vendorHotelAddress').innerHTML = `<i class="fas fa-map-marker-alt"></i> ${hotel.address}`;
+                document.getElementById('vendorQtyDisplay').innerText = `${hotel.qty} Items Left`;
+            }
+
+            let activeList = [];
+            let allVendorOrders = [];
+
+            Object.keys(usersDB).forEach(userEmail => {
+                let usr = usersDB[userEmail];
+                if (usr.activePasses) {
+                    usr.activePasses.forEach(p => { 
+                        if (p.hotelId === hotelId) {
+                            activeList.push(p); 
+                            allVendorOrders.push({ ...p, status: 'ACTIVE' });
+                        }
+                    });
+                }
+                if (usr.history) {
+                    usr.history.forEach(p => { 
+                        if (p.hotelId === hotelId) {
+                            allVendorOrders.push(p); 
+                        }
+                    });
+                }
+            });
+
+            // Sort by creation time descending
+            allVendorOrders.sort((a, b) => (b.createdTime || 0) - (a.createdTime || 0));
+
+            document.getElementById('vendorActiveCount').innerText = `${activeList.length} Active`;
+
+            // 1. Render Active Pickups Quick Box
+            let activeContainer = document.getElementById('vendorActiveOrdersList');
+            activeContainer.innerHTML = '';
+            if (activeList.length === 0) {
+                activeContainer.innerHTML = `<p class="text-xs text-gray-400 py-3 text-center">No active pickup requests right now.</p>`;
+            } else {
+                activeList.forEach(p => {
+                    activeContainer.innerHTML += `
+                        <div class="bg-amber-50 border border-amber-300 p-3.5 rounded-xl flex justify-between items-center">
+                            <div>
+                                <span class="bg-amber-500 text-gray-900 font-black text-xs px-2 py-0.5 rounded">${p.passId}</span>
+                                <p class="text-xs font-bold text-gray-800 mt-1"><i class="fas fa-utensils text-amber-600 mr-1"></i> ${p.food}</p>
+                                <p class="text-[11px] text-gray-500">Customer Username: <strong>${p.username || 'User'}</strong> (${p.userEmail})</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-sm font-black text-emerald-700">${p.price}</span>
+                                <p class="text-[10px] text-amber-700 font-bold">Awaiting Pickup</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            // 2. Render Comprehensive Vendor History with Filter
+            let historyContainer = document.getElementById('vendorHistoryOrdersList');
+            historyContainer.innerHTML = '';
+
+            let filteredOrders = allVendorOrders.filter(o => {
+                if (vendorActiveFilter === 'ALL') return true;
+                return o.status === vendorActiveFilter;
+            });
+
+            if (filteredOrders.length === 0) {
+                historyContainer.innerHTML = `<p class="text-xs text-gray-400 py-6 text-center font-semibold">No orders found matching filter "${vendorActiveFilter}".</p>`;
+            } else {
+                filteredOrders.forEach(p => {
+                    let badgeColor = "bg-gray-200 text-gray-800";
+                    let icon = "fa-circle-info";
+
+                    if (p.status === "ACTIVE") {
+                        badgeColor = "bg-amber-100 text-amber-800 border border-amber-300";
+                        icon = "fa-hourglass-half";
+                    } else if (p.status === "COMPLETED") {
+                        badgeColor = "bg-emerald-100 text-emerald-800 border border-emerald-300";
+                        icon = "fa-check-circle";
+                    } else if (p.status === "EXPIRED") {
+                        badgeColor = "bg-purple-100 text-purple-800 border border-purple-300";
+                        icon = "fa-clock";
+                    } else if (p.status === "CANCELLED") {
+                        badgeColor = "bg-red-100 text-red-800 border border-red-300";
+                        icon = "fa-times-circle";
+                    }
+
+                    historyContainer.innerHTML += `
+                        <div class="bg-gray-50 border border-gray-200 p-3.5 rounded-xl flex flex-wrap justify-between items-center gap-2 text-xs hover:bg-gray-100 transition">
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="font-black text-gray-800 text-sm">${p.passId}</span>
+                                    <span class="${badgeColor} font-bold text-[10px] px-2 py-0.5 rounded-full uppercase flex items-center">
+                                        <i class="fas ${icon} mr-1 text-[9px]"></i> ${p.status}
+                                    </span>
+                                </div>
+                                <p class="font-bold text-gray-700 mt-1"><i class="fas fa-utensils text-gray-400 mr-1"></i> ${p.food}</p>
+                                <p class="text-[11px] text-gray-500 mt-0.5">Customer: <strong>${p.username || 'User'}</strong> (${p.userEmail})</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-sm font-black text-emerald-700">${p.price}</span>
+                                <p class="text-[10px] text-gray-400">${new Date(p.createdTime || Date.now()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        function handleVendorVerify(e) {
+            e.preventDefault();
+            let passInput = document.getElementById('verifyPassInput').value.trim().toUpperCase();
+            let alertBox = document.getElementById('verifyAlert');
+            alertBox.classList.remove('hidden');
+
+            let foundPass = null;
+            let foundUserEmail = null;
+            let passIndex = -1;
+
+            // Search for pass across all user active passes
+            Object.keys(usersDB).forEach(email => {
+                let usr = usersDB[email];
+                if (usr.activePasses) {
+                    usr.activePasses.forEach((p, idx) => {
+                        if (p.passId === passInput) {
+                            foundPass = p;
+                            foundUserEmail = email;
+                            passIndex = idx;
+                        }
+                    });
+                }
+            });
+
+            if (foundPass) {
+                foundPass.status = "COMPLETED";
+                usersDB[foundUserEmail].history.unshift(foundPass);
+                usersDB[foundUserEmail].activePasses.splice(passIndex, 1);
+
+                saveState();
+                renderVendorDashboard();
+
+                alertBox.className = "mt-4 p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300";
+                alertBox.innerHTML = `<i class="fas fa-check-circle mr-1"></i> Pass Verified! Hand over <strong>${foundPass.food}</strong> to customer <strong>${foundPass.username || 'Customer'}</strong>. Collect <strong>${foundPass.price}</strong>.`;
+                document.getElementById('verifyPassInput').value = '';
+            } else {
+                alertBox.className = "mt-4 p-3 rounded-xl text-xs font-bold bg-red-100 text-red-800 border border-red-300";
+                alertBox.innerHTML = `<i class="fas fa-exclamation-triangle mr-1"></i> Pass Code invalid or expired! Please re-check.`;
+            }
+        }
+
+        // Drawer Controls
+        function togglePassesDrawer() {
+            let drawer = document.getElementById('passesDrawer');
+            drawer.classList.toggle('hidden');
+            if (!drawer.classList.contains('hidden')) {
+                renderPassesDrawer();
+            }
+        }
+
+        function renderPassesDrawer() {
+            autoCheckExpirations();
+            let container = document.getElementById('passesList');
+            container.innerHTML = '';
+
+            let userData = getUserData();
+            if (!userData.activePasses || userData.activePasses.length === 0) {
+                container.innerHTML = `<p class="text-center text-gray-400 py-10 text-xs">No active passes. Reserve surplus food from hotels!</p>`;
+                return;
+            }
+
+            userData.activePasses.forEach((pass, index) => {
+                let timeLeft = Math.max(0, Math.floor((pass.expiryTime - Date.now()) / 60000));
+                container.innerHTML += `
+                    <div class="bg-amber-50 border-2 border-amber-400 p-4 rounded-2xl relative shadow-md">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="bg-amber-500 text-gray-900 font-black text-xs px-2.5 py-1 rounded-lg">${pass.passId}</span>
+                            <span class="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full"><i class="fas fa-stopwatch"></i> ${timeLeft} mins left</span>
+                        </div>
+                        <h4 class="font-black text-gray-800 text-base mt-1">${pass.hotelName}</h4>
+                        <p class="text-xs text-gray-600 mt-1 font-semibold"><i class="fas fa-utensils text-amber-600 mr-1"></i> ${pass.food}</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5"><i class="fas fa-map-marker-alt"></i> ${pass.address}</p>
+
+                        <div class="mt-3 pt-3 border-t border-amber-200 flex justify-between items-center">
+                            <span class="text-lg font-black text-emerald-700">${pass.price}</span>
+                            <button onclick="cancelPass(${index})" class="text-xs text-red-600 hover:text-red-800 font-bold underline">Cancel Pass</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleHistoryDrawer() {
+            let drawer = document.getElementById('historyDrawer');
+            drawer.classList.toggle('hidden');
+            if (!drawer.classList.contains('hidden')) {
+                renderHistoryDrawer();
+            }
+        }
+
+        function renderHistoryDrawer() {
+            autoCheckExpirations();
+            let container = document.getElementById('historyList');
+            container.innerHTML = '';
+
+            let userData = getUserData();
+            if (!userData.history || userData.history.length === 0) {
+                container.innerHTML = `<p class="text-center text-gray-400 py-10 text-xs">No previous order history.</p>`;
+                return;
+            }
+
+            userData.history.forEach(pass => {
+                let statusColor = pass.status === "COMPLETED" ? "bg-emerald-100 text-emerald-800" : (pass.status === "EXPIRED" ? "bg-purple-100 text-purple-800" : "bg-red-100 text-red-800");
+
+                container.innerHTML += `
+                    <div class="bg-gray-50 border border-gray-200 p-4 rounded-xl text-xs space-y-1">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-gray-800">${pass.hotelName}</span>
+                            <span class="${statusColor} font-extrabold text-[10px] px-2 py-0.5 rounded-full">${pass.status}</span>
+                        </div>
+                        <p class="font-semibold text-gray-600">${pass.food}</p>
+                        <div class="flex justify-between items-center pt-2 text-gray-400 border-t border-gray-100 mt-2">
+                            <span>Code: ${pass.passId}</span>
+                            <span class="font-black text-emerald-700 text-sm">${pass.price}</span>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function updatePassBadge() {
+            let userData = getUserData();
+            let badge = document.getElementById('passBadge');
+            let count = userData.activePasses ? userData.activePasses.length : 0;
+
+            if (count > 0) {
+                badge.innerText = count;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // Initialize App on Window Load
+        window.onload = function() {
+            checkAuthStatus();
+        };
+    </script>
+</body>
+</html>
